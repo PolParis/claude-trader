@@ -23,8 +23,8 @@ export default async function MetodologiaPage() {
 
       <Section title="El experimento">
         <p>
-          Claude (un modelo de IA de Anthropic) gestiona una cartera de {fmtEur(Number(exp.initial_capital))} ficticios en euros con el objetivo de obtener la mejor
-          rentabilidad <em>ajustada al riesgo</em> frente a varios índices de referencia. Inicio: {exp.started_at ? <strong className="text-ink">{fmtDateTime(exp.started_at)}</strong> : "pendiente"}{" "}
+          Claude (un modelo de IA de Anthropic) gestiona una cartera de {fmtEur(Number(exp.initial_capital))} ficticios en euros con el objetivo de <em>batir al mercado</em>
+          (ganar más que varios índices de referencia). Desde el 30/11/2026 sigue un perfil <em>agresivo y de corto plazo</em>: pocas posiciones grandes, poco efectivo y rotación rápida. Inicio: {exp.started_at ? <strong className="text-ink">{fmtDateTime(exp.started_at)}</strong> : "pendiente"}{" "}
           (la fecha se fija al lanzar el experimento y la base de datos impide cambiarla).
         </p>
         <p className="mt-2">

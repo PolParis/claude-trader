@@ -96,7 +96,7 @@ export default async function OficinaPage() {
       role: "IA (Claude)",
       ai: true,
       when: "En cada reunión, antes del gestor",
-      does: "Lee el informe del motor cuantitativo y propone hasta 8 ideas concretas con horizonte (corto, medio o largo plazo) y convicción del 1 al 5.",
+      does: "Lee el informe del motor cuantitativo y propone hasta 8 ideas concretas, sobre todo de corto plazo, con objetivo, stop y convicción del 1 al 5.",
       at: rep.get("quant_analyst")?.at,
       summary: qa?.summary,
       details: qa ? (

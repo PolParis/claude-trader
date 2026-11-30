@@ -95,6 +95,11 @@ Se trabaja desde 2 PCs → este archivo es la fuente de verdad del estado del pr
   Consumo: ~25 k tokens la decisión + ~10 k cada analista; prompt del gestor ~40 k caracteres.
 - Decisión del usuario (2026-10-23): sin límite de operaciones por día/semana. Va en el system prompt del
   gestor, la academia y la gestora de riesgos (prevalece sobre el manual v1, que tenía "máx. 3-4 por semana").
+- Decisión del usuario (2026-11-30): perfil AGRESIVO y de corto plazo para batir al mercado. Gestor: objetivo
+  batir a los benchmarks en días/semanas, mayoría táctico (momentum, rupturas, catalizadores), 4-8 posiciones
+  grandes, efectivo < 10 %, objetivo y stop en cada tesis, rotar rápido. Analista, gestora de riesgos y academia
+  alineados (la gestora no pide más prudencia; la academia no puede volver el manual conservador). Si el manual
+  vigente es más prudente, prevalece el mandato. Límites duros sin cambios (25 % por activo, solo contado).
 - Web: https://claude-trader-livid.vercel.app (despliegue automático al hacer push a main).
 - Rama principal `main`. Repo público (GitHub Actions gratis + transparencia).
 - `cacheComponents` desactivado en `next.config.ts`: la web es privada y dinámica (sesión en cada petición).
