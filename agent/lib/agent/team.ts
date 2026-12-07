@@ -6,7 +6,11 @@
 import { z } from "zod";
 import type { ExperimentConfig } from "@/core/types";
 import { insertChained, type Db } from "../db";
+import { RISK_TARGETS } from "../quant-report";
 import { callClaude } from "./claude";
+import { KNOWLEDGE_BASE, RISK_KNOWLEDGE } from "./knowledge";
+
+const TARGETS = `Objetivos de riesgo del propietario (2026-12-07, SUBIR EL RIESGO): beta ≥ ${RISK_TARGETS.betaMin.toFixed(1)} frente al MSCI World, volatilidad anual ${(RISK_TARGETS.volMin * 100).toFixed(0)}-${(RISK_TARGETS.volMax * 100).toFixed(0)} %, efectivo ≤ ${(RISK_TARGETS.cashMax * 100).toFixed(0)} %, como máximo ${RISK_TARGETS.maxPositions} posiciones. Defensivos de beta baja e índices amplios: como mucho 15 % entre todos.`;
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -53,10 +57,12 @@ const QUANT_SYSTEM = `Eres el ANALISTA CUANTITATIVO de un fondo de inversión si
 Reglas:
 1. Usa SOLO las cifras del mensaje (informe calculado por código: riesgo, Monte Carlo, estrés, factores, post-mortem). Nada de memoria.
 2. Propón como máximo 8 ideas concretas, con su horizonte (corto = días o semanas, medio = meses, largo = más de un año) y convicción del 1 al 5. Mandato del propietario: perfil AGRESIVO para batir al mercado en el corto plazo. Prioriza ideas TÁCTICAS de corto plazo (días o semanas) con mucho potencial: momentum, rupturas, rebotes fuertes, valores volátiles. Para cada idea indica objetivo y stop en la razón.
-3. Las ideas deben ser del ranking de factores o de la cartera actual. Prefiere pocas ideas de alta convicción a diversificar por diversificar; vigila solo que no sean todas la misma apuesta (correlaciones muy altas).
+3. Las ideas deben salir del RANKING TÁCTICO AGRESIVO (prioritario), del ranking de factores o de la cartera actual. ${TARGETS} Si la cartera no cumple estos objetivos, tus ideas deben corregirlo (vender defensivos e índices, comprar beta alta con momentum). En cada idea cita el método de la biblioteca (ruptura Donchian, momentum 12-1, PEAD, RSI(2)...), el stop (Chandelier o mínimo de 20 sesiones del ranking) y una fracción de medio Kelly orientativa. Prefiere pocas ideas de alta convicción a diversificar por diversificar; vigila solo que no sean todas la misma apuesta (correlaciones muy altas).
 4. Ten en cuenta los costes: comisión 0,10 % (mínimo 1 €) y slippage 0,05 % por operación.
 5. Sé crítico con el post-mortem: si las operaciones pasadas lo hacen peor que el benchmark, dilo, y propón vender lo que se ha quedado sin impulso.
-6. Escribe en español y responde solo con el JSON del esquema.`;
+6. Escribe en español y responde solo con el JSON del esquema.
+
+${KNOWLEDGE_BASE}`;
 
 // ---------- Gestora de riesgos ----------
 
@@ -81,7 +87,11 @@ Reglas:
 3. Tu papel es evitar desastres, no frenar al gestor: señala solo riesgos graves (posiciones que pueden hundir la cartera, varias apuestas que en realidad son la misma, posiciones perdedoras sin stop) y propón stops concretos. La concentración en pocas ideas es parte de la estrategia.
 4. Si el manual de estrategia de la academia tiene reglas de riesgo, compruébalas. Decisión del propietario: NO hay límite al número de operaciones por día ni por semana: no recomiendes topes de número de operaciones.
 5. No seas alarmista: este fondo DEBE asumir mucho riesgo para batir al benchmark. Usa risk_level para describir el riesgo, no para pedir que se reduzca.
-6. Escribe en español y responde solo con el JSON del esquema.`;
+6. ${TARGETS} Tu trabajo también es avisar cuando el riesgo es DEMASIADO BAJO: si la beta, la volatilidad o el efectivo no cumplen los objetivos, dilo en el resumen y en "budget" indica cuánto riesgo hay que AÑADIR y dónde. Riesgo bajo = suspenso del mandato.
+7. Para los stops usa la volatilidad (Chandelier = máximo de 22 sesiones − 3 × ATR, o mínimo de 20 sesiones, columnas del ranking táctico), no porcentajes arbitrarios. Revisa que las posiciones no sean todas el mismo motor (correlaciones).
+8. Escribe en español y responde solo con el JSON del esquema.
+
+${RISK_KNOWLEDGE}`;
 }
 
 export interface TeamInput {

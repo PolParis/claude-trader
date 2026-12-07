@@ -1,8 +1,10 @@
 // Informe cuantitativo de cada ejecución (código, sin IA): lo leen los agentes y se guarda para la web.
 import type { DailyClose } from "@/core/indicators";
+import { computeSignals, tacticalRanking, type TacticalScore } from "@/core/signals";
 import {
   alignReturns,
   column,
+  covariance,
   diversificationRatio,
   factorScores,
   inverseVolWeights,
@@ -29,6 +31,9 @@ import { FX_SYMBOL } from "./ops";
 
 export const QUANT_BENCHMARK = { symbol: "IWDA.AS", name: "MSCI World" };
 
+/** Objetivos de riesgo del mandato agresivo (decisión del propietario, 2026-12-07). */
+export const RISK_TARGETS = { betaMin: 1.2, volMin: 0.25, volMax: 0.4, cashMax: 0.05, maxPositions: 7 };
+
 export interface QuantReport {
   generatedAt: string;
   benchmark: { symbol: string; name: string };
@@ -44,6 +49,7 @@ export interface QuantReport {
   monteCarlo: MonteCarloResult | null;
   stress: StressTest[];
   factors: (FactorScore & { name: string; region: string; held: boolean })[];
+  tactical: (TacticalScore & { name: string; region: string; held: boolean })[];
   postmortem: { trades: TradeReview[]; hitRate: number | null; avgExcess: number | null };
 }
 
@@ -96,6 +102,32 @@ export async function buildQuantReport(args: {
       return { ...f, name: u.quote.name, region: u.region, held: u.held };
     });
 
+  // Señales tácticas y beta de cada activo frente al benchmark (en EUR).
+  const benchH = market.histories.get(QUANT_BENCHMARK.symbol);
+  const tactical = tacticalRanking(
+    market.universe.flatMap((u) => {
+      const h = market.histories.get(u.quote.symbol);
+      if (!h?.length) return [];
+      let beta: number | null = null;
+      if (benchH && u.quote.symbol !== QUANT_BENCHMARK.symbol) {
+        const pair = alignReturns(new Map([[u.quote.symbol, h], [QUANT_BENCHMARK.symbol, benchH]]), currencies, eurusd);
+        const a = column(pair, u.quote.symbol);
+        const b = column(pair, QUANT_BENCHMARK.symbol);
+        if (a && b && a.length >= 60) {
+          const vb = covariance(b, b);
+          beta = vb > 0 ? covariance(a, b) / vb : null;
+        }
+      } else if (u.quote.symbol === QUANT_BENCHMARK.symbol) beta = 1;
+      const s = computeSignals({ symbol: u.quote.symbol, closes: [...h.map((x) => x.close), u.quote.price], beta });
+      return s ? [s] : [];
+    }),
+  )
+    .filter((t) => Number.isFinite(t.score))
+    .map((t) => {
+      const u = market.universe.find((x) => x.quote.symbol === t.symbol)!;
+      return { ...t, name: u.quote.name, region: u.region, held: u.held };
+    });
+
   // Post-mortem: cada operación de Claude frente al benchmark desde ese momento.
   const fx = market.quotes.get(FX_SYMBOL)?.price ?? null;
   const priceEur = new Map<string, number>();
@@ -137,6 +169,7 @@ export async function buildQuantReport(args: {
       : null,
     stress: stressTests(m, series, bench, 21),
     factors,
+    tactical,
     postmortem,
   };
 }
@@ -145,7 +178,7 @@ const p = (x: number | null | undefined, d = 1) => (x === null || x === undefine
 const n2 = (x: number | null | undefined) => (x === null || x === undefined || !Number.isFinite(x) ? "?" : x.toFixed(2));
 
 /** Versión en texto compacto para los prompts de los agentes. */
-export function quantReportText(r: QuantReport, opts: { factors?: number } = {}): string {
+export function quantReportText(r: QuantReport, opts: { factors?: number; tactical?: number } = {}): string {
   const L: string[] = [];
   L.push(`Periodo de cálculo: últimas ${r.days} sesiones, en EUR. Benchmark: ${r.benchmark.name} (${r.benchmark.symbol}). Peso en efectivo: ${p(r.cashWeight)}.`);
   if (r.risk && r.benchRisk) {
@@ -178,6 +211,27 @@ export function quantReportText(r: QuantReport, opts: { factors?: number } = {})
     for (const f of top) L.push(`${f.symbol};${f.region};${n2(f.score)};${n2(f.momentum)};${n2(f.trend)};${n2(f.lowVol)};${n2(f.value)};${f.held ? "sí" : ""}`);
     const heldF = r.factors.filter((f) => f.held && !top.includes(f));
     if (heldF.length) L.push(`Posiciones fuera del top: ${heldF.map((f) => `${f.symbol} (puesto ${r.factors.indexOf(f) + 1}/${r.factors.length}, score ${n2(f.score)})`).join(", ")}`);
+  }
+  const tac = r.tactical ?? [];
+  if (tac.length) {
+    const fmtP = (x: number | null) => (x === null ? "?" : x >= 1000 ? x.toFixed(0) : x >= 10 ? x.toFixed(2) : x.toFixed(3));
+    const nT = opts.tactical ?? 25;
+    L.push(`RANKING TÁCTICO AGRESIVO (momentum 12-1 y 3 m, momentum ajustado al riesgo, cercanía a máximos, beta, rupturas; NO premia la baja volatilidad). Top ${Math.min(nT, tac.length)}:`);
+    L.push("símbolo;región;score;mom12-1;mom3m;tsmom;%máx52;beta;ruptura;tendencia;rsi2;atr%;stop_chandelier;mín20");
+    const row = (t: (typeof tac)[number]) =>
+      `${t.symbol};${t.region};${n2(t.score)};${p(t.mom12_1, 0)};${p(t.mom3m, 0)};${n2(t.tsmom)};${p(t.high52, 0)};${n2(t.beta)};${t.breakout55 ? "55d" : t.breakout20 ? "20d" : ""};${t.trendUp ? "sí" : ""};${t.rsi2 === null ? "?" : t.rsi2.toFixed(0)};${p(t.atrPct, 1)};${fmtP(t.chandelier)};${fmtP(t.low20)}`;
+    for (const t of tac.slice(0, nT)) L.push(row(t));
+    const heldT = tac.filter((t) => t.held && !tac.slice(0, nT).includes(t));
+    if (heldT.length) {
+      L.push("Posiciones en cartera fuera del top (puesto/total):");
+      for (const t of heldT) L.push(`${row(t)} (puesto ${tac.indexOf(t) + 1}/${tac.length})`);
+    }
+    // Beta de la cartera con las betas individuales y distancia a los objetivos del mandato.
+    const betaPort = Object.entries(r.weights).reduce((a, [s, w]) => a + w * (tac.find((t) => t.symbol === s)?.beta ?? 1), 0);
+    const T = RISK_TARGETS;
+    L.push(
+      `OBJETIVOS DE RIESGO DEL MANDATO: beta ≥ ${T.betaMin.toFixed(1)} (actual ≈ ${betaPort.toFixed(2)}${betaPort < T.betaMin ? " → INSUFICIENTE, hay que subirla" : " → OK"}), volatilidad anual ${p(T.volMin, 0)}-${p(T.volMax, 0)} (actual ${p(r.risk?.annVol, 1)}${r.risk && r.risk.annVol < T.volMin ? " → INSUFICIENTE" : ""}), efectivo ≤ ${p(T.cashMax, 0)} (actual ${p(r.cashWeight)}), máximo ${T.maxPositions} posiciones (actual ${Object.keys(r.weights).length}).`,
+    );
   }
   const pm = r.postmortem;
   if (pm.trades.length) {

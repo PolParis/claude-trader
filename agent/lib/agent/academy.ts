@@ -4,6 +4,8 @@
 import { z } from "zod";
 import { BENCHMARKS } from "@/core/benchmarks";
 import { readAll, type Db, type Experiment } from "../db";
+import { RISK_TARGETS } from "../quant-report";
+import { KNOWLEDGE_BASE } from "./knowledge";
 import { latestPlaybook, saveReport, callAgent } from "./team";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -32,7 +34,11 @@ Reglas:
 3. Escribe lecciones concretas con evidencia (cifras del mensaje).
 4. Reescribe el MANUAL DE ESTRATEGIA completo (no solo los cambios): reglas claras y operativas sobre selección, tamaño de posiciones, horizontes (estratégico y táctico), cuándo salir, uso del efectivo, riesgo y costes. Mantén lo que funciona; cambia lo que los datos desaconsejan. Máximo 3000 caracteres.
 5. El manual no puede contradecir las reglas duras del sistema (máx. 25 % por activo, solo contado, unidades enteras, solo EUR/USD) ni los mandatos del propietario: buscar acciones de todo el mundo (no solo índices de EE. UU. y Europa) y, desde el 2026-11-30, perfil AGRESIVO y TÁCTICO (corto plazo, pocas posiciones grandes de alta convicción, poco efectivo, objetivos y stops en cada posición, rotar rápido lo que no funciona). El manual debe ser agresivo: no lo vuelvas conservador aunque haya una mala semana; corrige la táctica, no el nivel de riesgo. Decisión del propietario: NO hay límite al número de operaciones por día ni por semana: no pongas topes de operaciones en el manual; controla los costes con tamaños mínimos y exigiendo una razón para cada operación.
-6. Escribe en español y responde solo con el JSON del esquema.`;
+6. Mandato reforzado (2026-12-07): el propietario exige SUBIR EL RIESGO. El manual debe incluir estos objetivos: beta ≥ ${RISK_TARGETS.betaMin.toFixed(1)} frente al MSCI World, volatilidad anual ${(RISK_TARGETS.volMin * 100).toFixed(0)}-${(RISK_TARGETS.volMax * 100).toFixed(0)} %, efectivo ≤ ${(RISK_TARGETS.cashMax * 100).toFixed(0)} %, máximo ${RISK_TARGETS.maxPositions} posiciones, defensivos de beta baja e índices amplios ≤ 15 % en total. Quita del manual cualquier regla anterior más prudente (p. ej. beta objetivo 0,65, topes de núcleo indexado).
+7. Basa el manual en la BIBLIOTECA DE MÉTODOS de abajo: elige qué métodos usa el equipo (ranking táctico, rupturas, stops Chandelier, medio Kelly, filtro de régimen, PEAD...) con reglas operativas y números concretos, y evalúa con el post-mortem cuáles funcionan.
+8. Escribe en español y responde solo con el JSON del esquema.
+
+${KNOWLEDGE_BASE}`;
 
 /** Semana ISO (p. ej. 2026-W43) de una fecha YYYY-MM-DD. */
 export function isoWeek(day: string): string {

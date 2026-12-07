@@ -189,7 +189,7 @@ async function runBody(ctx: {
     quant = await buildQuantReport({ market, provider, holdings: valuation.holdings, totalEur: valuation.totalEur, events: state.events, now, log });
     const mc = quant.monteCarlo;
     log(`Cuant: vol ${(100 * (quant.risk?.annVol ?? 0)).toFixed(1)} %, VaR95 ${(100 * (quant.risk?.var95_1d ?? 0)).toFixed(2)} %, Monte Carlo 1 año mediana ${mc ? (100 * (mc.final.p50 - 1)).toFixed(1) : "?"} %`);
-    if (write) await saveReport(db!, { experimentId: exp.id, runId, agent: "quant_engine", summary: quantSummary(quant), content: compact(quant) });
+    if (write) await saveReport(db!, { experimentId: exp.id, runId, agent: "quant_engine", summary: quantSummary(quant), content: compact({ ...quant, tactical: quant.tactical.filter((t, i) => i < 40 || t.held) }) });
   } catch (e) {
     log(`Cuant: no se pudo calcular el informe (${(e as Error).message}).`);
   }
@@ -204,11 +204,11 @@ async function runBody(ctx: {
       : "Todo en efectivo.";
     const team = flag("no-team")
       ? { quant: null, risk: null }
-      : await runTeam({ quantText: quantReportText(quant, { factors: 25 }), positionsText, playbook: playbook?.playbook ?? null, model: ctx.model, config: exp.config }, log);
+      : await runTeam({ quantText: quantReportText(quant, { factors: 12, tactical: 30 }), positionsText, playbook: playbook?.playbook ?? null, model: ctx.model, config: exp.config }, log);
     if (write && team.quant) await saveReport(db!, { experimentId: exp.id, runId, agent: "quant_analyst", summary: team.quant.value.summary, content: team.quant.value, model: ctx.model, durationMs: team.quant.durationMs });
     if (write && team.risk) await saveReport(db!, { experimentId: exp.id, runId, agent: "risk_manager", summary: team.risk.value.summary, content: team.risk.value, model: ctx.model, durationMs: team.risk.durationMs });
     teamText = [
-      `## INFORME CUANTITATIVO (calculado por código)\n${quantReportText(quant, { factors: 15 })}`,
+      `## INFORME CUANTITATIVO (calculado por código)\n${quantReportText(quant, { factors: 10, tactical: 25 })}`,
       team.quant ? `## MEMO DEL ANALISTA CUANTITATIVO\n${quantMemoText(team.quant.value)}` : "",
       team.risk ? `## MEMO DE LA GESTORA DE RIESGOS\n${riskMemoText(team.risk.value)}` : "",
     ]

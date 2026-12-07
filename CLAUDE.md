@@ -100,6 +100,14 @@ Se trabaja desde 2 PCs → este archivo es la fuente de verdad del estado del pr
   grandes, efectivo < 10 %, objetivo y stop en cada tesis, rotar rápido. Analista, gestora de riesgos y academia
   alineados (la gestora no pide más prudencia; la academia no puede volver el manual conservador). Si el manual
   vigente es más prudente, prevalece el mandato. Límites duros sin cambios (25 % por activo, solo contado).
+- Decisión del usuario (2026-12-07): SUBIR EL RIESGO (cartera −4,4 % con beta ~0,4) y que los agentes usen
+  métodos y fórmulas de los mejores inversores. Objetivos en `RISK_TARGETS` (`agent/lib/quant-report.ts`):
+  beta ≥ 1,2 vs MSCI World, vol 25-40 %, efectivo ≤ 5 %, máx. 7 posiciones; defensivos + índices amplios ≤ 15 %.
+  Biblioteca común `agent/lib/agent/knowledge.ts` (momentum 12-1 y tsmom, rupturas Donchian, Minervini/CAN SLIM,
+  RSI(2), PEAD, calidad/valor, Kelly, stops ATR/Chandelier, filtro de régimen, sesgos) en el system prompt del
+  gestor, analista y academia (la gestora recibe la parte de riesgo). Señales por activo en `src/core/signals.ts`
+  (con tests) → "RANKING TÁCTICO AGRESIVO" del informe cuantitativo (no premia la baja volatilidad) + beta de
+  cada activo y línea "OBJETIVOS DE RIESGO" (INSUFICIENTE si no se cumplen). Límite duro 25 % por activo sin cambios.
 - Web: https://claude-trader-livid.vercel.app (despliegue automático al hacer push a main).
 - Rama principal `main`. Repo público (GitHub Actions gratis + transparencia).
 - `cacheComponents` desactivado en `next.config.ts`: la web es privada y dinámica (sesión en cada petición).
